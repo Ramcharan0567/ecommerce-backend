@@ -1,0 +1,95 @@
+{
+  "info": {
+    "name": "E-commerce Backend API",
+    "_postman_id": "a42c11d7-3a88-4db6-84a8-47a5b6c0a001",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "productId",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "Create product",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Wireless Mouse\",\n  \"description\": \"Bluetooth mouse\",\n  \"price\": 799.0,\n  \"category\": \"Electronics\",\n  \"imageUrl\": \"https://example.com/mouse.jpg\",\n  \"quantity\": 12\n}"
+        },
+        "url": "{{baseUrl}}/api/products"
+      }
+    },
+    {
+      "name": "List products (page 0)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/products?page=0&size=5"
+      }
+    },
+    {
+      "name": "Get product by ID",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/products/{{productId}}"
+      }
+    },
+    {
+      "name": "Update product",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Updated Mouse\",\n  \"description\": \"Updated details\",\n  \"price\": 899.0,\n  \"category\": \"Accessories\",\n  \"imageUrl\": \"https://example.com/mouse2.jpg\",\n  \"quantity\": 20\n}"
+        },
+        "url": "{{baseUrl}}/api/products/{{productId}}"
+      }
+    },
+    {
+      "name": "Search products",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/products/search?name=mouse"
+      }
+    },
+    {
+      "name": "Delete product",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/api/products/{{productId}}"
+      }
+    },
+    {
+      "name": "FakeStore - all products",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/fakestore/products"
+      }
+    },
+    {
+      "name": "FakeStore - product 1",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/fakestore/products/1"
+      }
+    }
+  ]
+}
