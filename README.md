@@ -1,8 +1,8 @@
 # E-Commerce Backend API
 
-A RESTful E-Commerce Backend application developed using **Java 21, Spring Boot 3.4.2, Spring Data JPA, Hibernate, and MySQL 9.5**.
+A RESTful E-Commerce Backend application developed using **Java 21, Spring Boot 3.4.2, Spring Data JPA, Hibernate, Spring Security, JWT, and MySQL 9.5**.
 
-The application provides product and category management, relational database integration, search, filtering, pagination, sorting, validation, exception handling, and interactive API documentation.
+The application provides product and category management, user registration and authentication, JWT-based security, relational database integration, search, filtering, pagination, sorting, and interactive API documentation.
 
 ## Technologies Used
 
@@ -10,7 +10,10 @@ The application provides product and category management, relational database in
 - Spring Boot 3.4.2
 - Spring Web
 - Spring Data JPA
-- Hibernate ORM
+- Hibernate ORM 6.6.5
+- Spring Security
+- JWT Authentication (JJWT 0.12.6)
+- BCrypt Password Encoding
 - MySQL 9.5
 - Maven
 - Jakarta Bean Validation
@@ -55,17 +58,40 @@ Implemented using Spring Data JPA with a Many-to-One and One-to-Many relationshi
 - Sorting by supported fields.
 - Ascending and descending sorting.
 
-### 5. Validation and Exception Handling
+### 5. User Authentication and Security
+
+Implemented using Spring Security and JSON Web Tokens (JWT).
+
+- User registration.
+- User login using email and password.
+- BCrypt password hashing.
+- Duplicate email checking.
+- JWT token generation after successful login.
+- JWT token validation.
+- Bearer token authentication.
+- Stateless session management.
+- Custom UserDetailsService for loading users from MySQL.
+- Public registration and login endpoints.
+- Protected application API endpoints.
+
+**JWT Token Configuration:**
+
+- Token type: Bearer
+- Signing algorithm: HS256
+- Token expiration: 1 hour
+- JWT secret: Configured using an environment variable.
+
+### 6. Validation and Exception Handling
 
 - Product name validation.
 - Price validation.
 - Quantity validation.
 - Category ID validation.
-- Centralized exception handling.
+- Registration request validation.
+- Login request validation.
 - Resource-not-found error handling.
-- Validation error responses.
 
-### 6. API Documentation
+### 7. API Documentation
 
 Swagger UI provides interactive API documentation and allows testing endpoints directly from the browser.
 
@@ -95,8 +121,26 @@ ecommerce-backend/
 │       │   │   ├── ProductRequest.java
 │       │   │   └── ProductService.java
 │       │   │
-│       │   ├── fakestore/
+│       │   ├── user/
+│       │   │   ├── User.java
+│       │   │   ├── UserRepository.java
+│       │   │   ├── RegisterRequest.java
+│       │   │   ├── LoginRequest.java
+│       │   │   ├── LoginResponse.java
+│       │   │   ├── UserResponse.java
+│       │   │   ├── UserService.java
+│       │   │   ├── AuthService.java
+│       │   │   └── AuthController.java
+│       │   │
+│       │   ├── security/
+│       │   │   ├── JwtService.java
+│       │   │   ├── JwtAuthenticationFilter.java
+│       │   │   └── CustomUserDetailsService.java
+│       │   │
 │       │   ├── config/
+│       │   │   └── SecurityConfig.java
+│       │   │
+│       │   ├── fakestore/
 │       │   ├── shared/
 │       │   └── ShopApplication.java
 │       │
@@ -104,8 +148,6 @@ ecommerce-backend/
 │           └── application.properties
 │
 ├── postman/
-│   └── collections/
-│
 ├── pom.xml
 └── README.md
 ```
@@ -132,10 +174,13 @@ USE ecommerce_db;
 
 ### Database Tables
 
-The database contains two main tables:
+The application uses the following main tables:
 
 1. `categories`
 2. `products`
+3. `users`
+
+Hibernate JPA automatically manages entity table updates using the configured schema-generation strategy.
 
 ### Categories Table
 
@@ -146,11 +191,26 @@ The database contains two main tables:
 
 ### Products Table
 
-The following is the final verified database snapshot:
+Final verified database snapshot:
 
 |  ID | Product Name       | Description        | Price (INR) | Quantity | Category ID |
 | --: | ------------------ | ------------------ | ----------: | -------: | ----------: |
 |   3 | Samsung Galaxy S25 | Samsung smartphone |   85,000.00 |       15 |           1 |
+
+### Users Table
+
+Stores registered user information.
+
+| Field      | Description                 |
+| ---------- | --------------------------- |
+| id         | Primary key                 |
+| name       | Registered user's name      |
+| email      | Unique email address        |
+| password   | BCrypt-hashed password      |
+| role       | User role, default CUSTOMER |
+| created_at | Account creation timestamp  |
+
+**Important:** Passwords are stored as BCrypt hashes, not plain text.
 
 ### Database Relationship
 
@@ -173,13 +233,16 @@ The following is the final verified database snapshot:
    quantity
    image_url
    category_id (Foreign Key)
-```
 
-**Foreign Key Constraint:**
 
-```sql
-FOREIGN KEY (category_id)
-REFERENCES categories(id);
+          USERS
+   -------------------
+   id (Primary Key)
+   name
+   email (Unique)
+   password
+   role
+   created_at
 ```
 
 ### Verify Product and Category Relationship
@@ -195,17 +258,6 @@ FROM products p
 JOIN categories c
 ON p.category_id = c.id;
 ```
-
-### Database Verification Results
-
-The database was tested directly using MySQL.
-
-- Two category records were verified.
-- Product creation was verified.
-- Product update was verified.
-- Product deletion was verified.
-- Product-category foreign-key relationship was verified.
-- The final database snapshot contains one product and two categories.
 
 ---
 
@@ -236,17 +288,40 @@ Open:
 
 `src/main/resources/application.properties`
 
-Configure your database connection using your local MySQL credentials.
+Configure the MySQL connection using your local credentials.
 
-Do not publish database passwords or other private credentials to GitHub. Use environment variables for sensitive configuration.
+Do not commit database passwords or private credentials to GitHub.
 
-### Step 4: Compile the Project
+### Step 4: Configure JWT Secret
+
+Generate a secure Base64 secret:
+
+```bash
+openssl rand -base64 32
+```
+
+Set it as an environment variable:
+
+```bash
+export JWT_SECRET="YOUR_GENERATED_SECRET"
+```
+
+The application expects these properties in `application.properties`:
+
+```properties
+app.jwt.secret=${JWT_SECRET}
+app.jwt.expiration-ms=3600000
+```
+
+Keep the environment variable configured in the same Terminal session used to start Spring Boot.
+
+### Step 5: Compile the Project
 
 ```bash
 mvn clean compile
 ```
 
-### Step 5: Run the Application
+### Step 6: Run the Application
 
 ```bash
 mvn spring-boot:run
@@ -259,6 +334,13 @@ http://localhost:8080
 ---
 
 ## REST API Endpoints
+
+### Authentication APIs
+
+| Method | Endpoint             | Description                        | Authentication |
+| ------ | -------------------- | ---------------------------------- | -------------- |
+| POST   | `/api/auth/register` | Register a new user                | Public         |
+| POST   | `/api/auth/login`    | Authenticate user and generate JWT | Public         |
 
 ### Product APIs
 
@@ -273,18 +355,6 @@ http://localhost:8080
 | GET    | `/api/products/category/{categoryId}`                      | Filter by category     |
 | GET    | `/api/products/price-range?minPrice=50000&maxPrice=100000` | Filter by price        |
 
-### Pagination
-
-```http
-GET /api/products?page=0&size=5
-```
-
-### Sorting
-
-```http
-GET /api/products?page=0&size=5&sortBy=price&direction=asc
-```
-
 ### Category APIs
 
 | Method | Endpoint               | Description        |
@@ -294,9 +364,95 @@ GET /api/products?page=0&size=5&sortBy=price&direction=asc
 | GET    | `/api/categories/{id}` | Get category by ID |
 | PUT    | `/api/categories/{id}` | Update category    |
 
+**Note:** Product and category endpoints require authentication under the current Spring Security configuration. Role-based restrictions for administrative operations are a planned improvement.
+
 ---
 
-## Sample API Requests
+## JWT Authentication Guide
+
+### 1. Register a New User
+
+**POST** `/api/auth/register`
+
+```json
+{
+  "name": "Rahul",
+  "email": "rahul@example.com",
+  "password": "Rahul@123"
+}
+```
+
+A successful registration returns `201 Created`.
+
+Example response:
+
+```json
+{
+  "id": 1,
+  "name": "Rahul",
+  "email": "rahul@example.com",
+  "role": "CUSTOMER",
+  "createdAt": "2026-12-31T12:00:00"
+}
+```
+
+### 2. Login
+
+**POST** `/api/auth/login`
+
+```json
+{
+  "email": "rahul@example.com",
+  "password": "Rahul@123"
+}
+```
+
+A successful login returns `200 OK`.
+
+Example response:
+
+```json
+{
+  "token": "YOUR_JWT_TOKEN",
+  "tokenType": "Bearer",
+  "expiresIn": 3600000
+}
+```
+
+### 3. Access Protected APIs
+
+After successful login, copy the JWT token.
+
+In Postman:
+
+1. Open a protected API request.
+2. Select the Authorization tab.
+3. Choose Bearer Token.
+4. Paste the JWT token.
+5. Send the request.
+
+Example:
+
+```http
+GET /api/products
+Authorization: Bearer YOUR_JWT_TOKEN
+```
+
+A valid token allows the authenticated request to proceed.
+
+### Authentication Testing
+
+| Test                                     | Expected Result        |
+| ---------------------------------------- | ---------------------- |
+| Register a new user                      | 201 Created            |
+| Login with valid credentials             | 200 OK                 |
+| Login with incorrect credentials         | Authentication failure |
+| Access protected endpoint with valid JWT | Successful response    |
+| Access protected endpoint without JWT    | 401 Unauthorized       |
+
+---
+
+## Product API Examples
 
 ### 1. Create Category
 
@@ -355,7 +511,19 @@ GET /api/products?page=0&size=5&sortBy=price&direction=asc
 
 **GET** `/api/products/price-range?minPrice=50000&maxPrice=100000`
 
-### 8. Delete Product
+### 8. Pagination
+
+```http
+GET /api/products?page=0&size=5
+```
+
+### 9. Sorting
+
+```http
+GET /api/products?page=0&size=5&sortBy=price&direction=asc
+```
+
+### 10. Delete Product
 
 **DELETE** `/api/products/3`
 
@@ -363,7 +531,7 @@ GET /api/products?page=0&size=5&sortBy=price&direction=asc
 
 ## API Testing
 
-The application APIs were tested using Postman.
+The application APIs have been tested using Postman.
 
 ### Product CRUD Testing
 
@@ -375,9 +543,19 @@ The application APIs were tested using Postman.
 | Update Product         | PUT         | Passed |
 | Delete Product         | DELETE      | Passed |
 
-### Verified Product Testing
+### Authentication Testing
 
-The following test records were created and verified:
+| Operation                      | Result      |
+| ------------------------------ | ----------- |
+| User registration              | Passed      |
+| BCrypt password hashing        | Implemented |
+| User login                     | Passed      |
+| JWT generation                 | Passed      |
+| JWT Bearer authentication      | Passed      |
+| Protected product API with JWT | Passed      |
+| Swagger UI access              | Passed      |
+
+### Verified Product Testing
 
 **Samsung Galaxy S25**
 
@@ -391,24 +569,12 @@ The following test records were created and verified:
 - Product ID: 4
 - Initial price: ₹79,999
 - Initial quantity: 20
+- Updated name: iPhone 16 Updated
+- Updated price: ₹74,999
+- Updated quantity: 25
+- Subsequently deleted successfully.
 
-The iPhone 16 record was successfully updated to:
-
-- Product Name: iPhone 16 Updated
-- Price: ₹74,999
-- Quantity: 25
-
-The updated record was verified directly in MySQL and subsequently deleted successfully.
-
-**Final database state:** Samsung Galaxy S25 remains in the products table.
-
-### API Response Verification
-
-The following response statuses were observed during testing:
-
-- `200 OK` – Successful GET and PUT requests.
-- `201 Created` – Successful POST request.
-- Successful DELETE operation, verified by querying MySQL and confirming the deleted record no longer existed.
+Final verified database state: Samsung Galaxy S25 remains in the products table.
 
 ---
 
@@ -426,21 +592,20 @@ Build result:
 BUILD SUCCESS
 ```
 
-The Spring Boot application also started successfully on port `8080` and connected to MySQL.
+The application also started successfully on port `8080`, connected to MySQL, and successfully generated and validated JWT tokens during API testing.
 
 ---
 
 ## Future Improvements
 
-- User registration and authentication.
-- Spring Security integration.
-- CSRF protection where applicable.
-- Role-based authorization.
+- Role-based authorization for administrators and customers.
+- Swagger JWT Authorize configuration.
 - Shopping cart management.
 - Order management.
-- Payment gateway integration.
+- Payment gateway integration using Razorpay.
 - Automated unit and integration testing.
-- Cloud deployment using Railway or other cloud platforms.
+- Improved centralized exception handling.
+- Cloud deployment using Railway or another cloud platform.
 
 ---
 
